@@ -73,16 +73,15 @@ selfAssessment:
         - /prozent/grundwert/#grundwert-ueben
 ```
 
-- In the content guide (`.agents/skills/app-content/SKILL.md`), in the procedure for a new chapter or page, add the
+- [coding-agent] In the content guide (`.agents/skills/app-content/SKILL.md`), in the procedure for a new chapter or page, add the
   step: "1 bis 3 ihrer Übungen in `selfAssessment` aufnehmen, wie Skill `lernapps-explainer-self-assessment` sagt."
   None in the app → the content guide says why.
 
 ## Check
 
-- Build and `lernapps check`: one line per problem (the hint on the size of a step names its file and place), e.g.
-  `src/prozent/chapter.yaml:9: selfAssessment.pages[0].exercises[0]: /prozent/prozentwert/#prozent-raten names no exercise of src/prozent/prozentwert.yaml; …`.
-  Fix where it points.
-- Do one run yourself in `npm run dev` at `/einschaetzung/`, and one at `/<chapter>/einschaetzung/?via=tutor`: it
+- Build and `lernapps check` (`validate.mjs`): one line per problem; fix where it points. What the messages mean:
+  [references/build.md](references/build.md).
+- [coding-agent] Do one run yourself in `npm run dev` at `/einschaetzung/`, and one at `/<chapter>/einschaetzung/?via=tutor`: it
   ends in "Zurück zum Tutor". For each exercise: no "oben", "im Beispiel" or other
   reference to its page; its figure shows with it; the task is the whole question. For each content page asked: one
   exercise at least that cannot be guessed. Then write the commit.
@@ -91,7 +90,14 @@ selfAssessment:
 ## Gotchas
 
 - An exercise renamed or moved → change its reference in the same commit.
-- `einschaetzung` is reserved: no chapter or page may have that id.
-- A recap page (`recap`) is never part of a self-assessment, whatever exercises it has (at most two).
-- Never `selfAssessment` in `src/app.yaml` (build problem): the app's comes from the chapters.
 - Nothing about a real learner in any file (`no-learner-data-in-texts`).
+
+## Exact fields
+
+<!-- schema: self-assessment (written by scripts/schema-refs.ts) -->
+
+```ts
+type SelfAssessment = { pages: ({ exercises: (string /* "/<chapter>/<page>/#<id>" */)[] /* 1+ */ })[] /* 1+ */ }
+```
+
+<!-- end of schema: self-assessment -->

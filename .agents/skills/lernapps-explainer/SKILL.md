@@ -11,13 +11,12 @@ page, data files in `src/data/`, images in `src/images/`. The runtime `@lernapps
 from it: pages, navigation, formulas, figures, exercises with feedback, the page without JavaScript and the tutor
 pages. You write a Vue component only where the plan names one.
 
-`create` wrote a placeholder with one chapter, one page and one exercise. Replace it with the planned content. A
+[coding-agent] `create` wrote a placeholder with one chapter, one page and one exercise. Replace it with the planned content. A
 complete chapter to look things up in is `node_modules/@lernapps/app-templates/explainer/src/prozent/`.
 
 ## A page
 
 ```yaml
-# yaml-language-server: $schema=../../node_modules/@lernapps/app-templates/runtime/explainer/explainer.v2.schema.json
 title: Prozentwert
 description: "Den Prozentwert berechnen: mit einem Beispiel und dem Hunderterfeld."
 competencies: [prozent-prozentwert]
@@ -76,29 +75,29 @@ A new page is listed in `pages` of its `chapter.yaml`, a new chapter in `chapter
 
 ## Before the first page
 
-These fail the build or the check most often. Each line says what to write instead.
+These fail the build or `lernapps check` (`validate.mjs`) most often. Each line says what to write instead.
 
 - **A text with `: ` or a comma.** YAML reads `info: 12 % ist der Prozentsatz: Er sagt …` as a map, and a comma ends
   a value inside `{ … }` or `[ … ]`. Put such a text in double quotes, and write options, mistakes and table rows
   with text in block style, as above. Quote a text that looks like a number too (`"8."`, `"0"`, `"01000001"`).
 - **Formulas.** Only the commands listed in [references/blocks.md](references/blocks.md) ("Formulas"): `\overline`,
   `\cdots` and `\ldots` are not among them. Write a formula in single quotes.
-- **Every option has `text`, `correct` and `info`; every question has `explanation`.** The schema requires them;
+- **Every option has `text`, `correct` and `info`; every question has `explanation`.** All four are required;
   `links` is optional (rule `quiz-further-reading`). A table cell is never empty, a header cell neither.
 - **Headings.** A heading is a `section` block with `id` and `title`, never a Markdown heading in a text.
 - **`generated`.** No mistake may give the same number as the answer for any drawn values: narrow the range of
   `given` until it cannot. Keep the answer within the decimals its format allows (`where: ["decimals(…) <= 2"]`).
   Placeholders have two braces: `{{G}}`.
-- **Text load.** At most 350 words to read on a page and at most 4 text blocks in a row; something to look at or do
-  within the first 4 blocks (`explainer-text-load`).
 - **Width.** A table with more than three columns and a long formula overflow at 360 px: split the table, break the
   formula into steps.
 - **A formula in `matching`.** A side that is only a formula has no name for a screen reader: add a word to it.
 - **Writing a page through the shell.** A heredoc with an unquoted delimiter replaces `$…` and `\`. Use your file
   tool, or `<<'EOF'`.
 
-After each page, run `npx vp build`: a problem is one line `file:line: place (language): what to do`. Fix where it
-points, then go on. Before each commit, run `npx vp check --fix`: it formats the YAML, which the commit hook
+These Markdown references hold the complete, generated field types for every block — never read the raw JSON schema files.
+
+[coding-agent] After each page, run `npx vp build`: a problem is one line `file:line: place (language): what to do`. Fix where
+it points, then go on. Before each commit, run `npx vp check --fix`: it formats the YAML, which the commit hook
 otherwise rejects. `npx --no -- lernapps check` runs everything and names the rule of each finding.
 
 ## Read when
