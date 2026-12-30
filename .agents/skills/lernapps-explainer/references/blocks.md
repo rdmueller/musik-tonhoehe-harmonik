@@ -1,89 +1,119 @@
 # Blocks
 
-- A page = list of blocks from a closed set. Every text field: text or language map.
-- Prose: restricted Markdown: paragraphs, `**bold**`, `*italics*`, lists, links, line breaks, `$…$`.
-- No headings (use `section`), HTML, images, code, quotes, tables in Markdown: each has its block.
-- App-internal links start with `/` (`/prozent/grundwert/#regel`); the build checks them.
+A page is a list of blocks: those below, the exercises, and in `components.md` the `vue-component`.
 
-| `type` | Fields | Shows |
-|---|---|---|
-| `section` | `id`, `title`, `blocks` | heading and blocks |
-| `text` | `text` | prose |
-| `formula` | `formula` (LaTeX subset, no `$`) | formula on its own line, MathML |
-| `figure` | `draw` (`hundred-grid` with `filled`, `bar` with `part`, `whole`) or `image` (`images/<name>.svg`, `source`, `licence`); `alt`, `caption` | inline SVG or bundled image; `bar` is one strip, the whole, with the part shaded and labelled with its percentage: a part of a whole only, never two quantities side by side or a value above the whole (an `image` or a `table` instead) |
-| `labelled-figure` | `image`, `alt`, `caption`, `labels` (`x`, `y` in %, `text`, optional `marker` of 1 to 3 characters, e.g. the material's `A` to `E`, else the number), `legend` (default `true`; `false` shows only the markers, then `alt` names every marker), `source`, `licence` | image with markers (letters or numbers) and a legend of the texts |
-| `table` | `caption`, `header`, `rowHeaders`, `rows` | table with caption |
-| `timeline` | `events` (`date`, `title`, `label`, `text`) or `data` | dated events, earliest first |
-| `definition` | `term`, `explanation` | term in place, in the glossary |
-| `quote` | `text`, `origin` (`author`, `work`, `year`), `source`, `licence` | quotation with origin |
-| `code` | `language` (bash, c, css, html, java, javascript, json, plaintext, python, sql, typescript), `code`, `caption` | highlighted code |
-| `example`, `note` | `title`, `blocks` | box: worked example, hint |
-| `video` | `youtube` (the 11-character id, not the address), `title`, `channel` (both as on YouTube, plain strings) | YouTube video behind two clicks: link, channel, privacy note; player only after a click |
-| exercises | quiz's six types, `generated` | `exercises.md` |
-| `vue-component` | `component`, `props`, `nojs` | `components.md` |
+<!-- schema: blocks (written by scripts/schema-refs.ts) -->
 
-```yaml
-- type: section
-  id: regel
-  title: Regel
-  blocks:
-    - type: formula
-      formula: 'W = \frac{G \cdot p}{100}'
-    - type: definition
-      term: Prozentwert
-      explanation: Der Prozentwert $W$ ist der Anteil am Ganzen, in der Einheit des Grundwerts.
-    - type: figure
-      draw: { kind: hundred-grid, filled: 12 }
-      alt: Ein Hunderterfeld mit 100 Kästchen, 12 davon sind gefärbt.
-      caption: Die 12 gefärbten Kästchen sind 12 % des Ganzen.
+```ts
+type Text = string | Record<Lang, string> // string if only [de], else map per language
+type Markdown = string | Record<Lang, string>
+type ImageFile = string // images/<id>.(svg|png|jpg|webp)
+type Image = ImageFile | Record<Lang, ImageFile>
+type Section = { type: "section"; id: Id; title: Text; blocks: Block[] }
+type TextBlock = { type: "text"; text: Markdown }
+type Formula = { type: "formula"; formula: Latex }
+type Drawing = { kind: "hundred-grid"; filled: number /* 0..100 */ } | { kind: "bar"; part: number /* >=0 */; whole: number /* >0 */ }
+type Credit = { source?: string | Record<string, string>; author?: string | Record<string, string>; licence?: string }
+type Figure = { type: "figure"; draw?: Drawing; image?: Image /* requires source, licence */; alt: Text; caption: Markdown } & Credit
+type LabelledFigure = {
+  type: "labelled-figure"
+  image: Image
+  alt: Text
+  caption?: Markdown
+  legend?: boolean
+  model?: string /* /^models/[a-z0-9]+(-[a-z0-9]+)*\.glb$/ */
+  labels: ({ marker?: string /* 1..3 chars */; x: number /* 0..100 */; y: number /* 0..100 */; text: Text; node?: string; at?: string })[] /* 1+ */
+} & Credit /* source, licence required */
+type Table = { type: "table"; caption: Text; header?: Markdown[] /* 1+ */; rowHeaders?: boolean; rows: (Markdown[] /* 1+ */)[] /* 1+ */ }
+type Event = { date: number | string /* YYYY[-MM[-DD]] */; label?: Text; title: Text; text?: Markdown }
+type Timeline = { type: "timeline"; events?: Event[] /* 1+ */; data?: Id }
+type Definition = { type: "definition"; term: Text; explanation: Markdown }
+type Quote = { type: "quote"; text: Markdown; origin: { author: Text; work?: Text; year?: number | Text } } & Credit /* source, licence required */
+type Code = {
+  type: "code"
+  language: "bash" | "c" | "css" | "html" | "java" | "javascript" | "json" | "plaintext" | "python" | "sql" | "typescript"
+  code: string
+  caption?: Text
+}
+type Video = { type: "video"; youtube: string /* 11-char YouTube id */; title: string; channel: string }
+type Box = { type: "example" | "note"; title: Text; blocks: Block[] }
+type SelfTest = {
+  type: "self-test"
+  question: Text
+  options: { text: Text; correct: boolean; info: Text }[] /* 2..5 */
+  right?: Text
+  wrong?: Text
+}
 ```
 
-- Images in `src/images/`: found under a free licence (e.g. Wikimedia Commons) or your own, generated or drawn as
-  SVG. Always `source` (URL or citation, e.g. `eigene Zeichnung`, `KI-generiert`) and `licence` (SPDX id, e.g.
-  `CC-BY-SA-4.0`, or `gemeinfrei`). Several languages: a citation is a language map; a URL one string.
+<!-- end of schema: blocks -->
+
+1. In a text, use only paragraphs, `**bold**`, `*italics*`, lists, links, line breaks and `$…$`; all else has its block.
+2. Link inside the app from its root: `/prozent/grundwert/#regel`. The build checks the link.
+3. `figure`: draw a `bar` only for a part of a whole. For two quantities or a value above the whole, take an `image` or a
+   `table`.
+4. `labelled-figure`: give `x` and `y` in %; a label without `marker` is numbered. Name every marker with its part in
+   `alt`. In an exercise (`material` of a `matching` with `pairsFrom: material`) write `legend: false`.
+5. `labelled-figure` with `model`: a 3D model with its credit in `models/<name>.yaml`; the image is its poster, and each
+   label names its `node`.
+6. `self-test`: an unchecked question for a recap page, not an exercise.
+7. `definition` also fills the glossary. `timeline` sorts its events, the earliest first.
+
+## Images
+
+1. Put into `src/images/` only images with a free licence, your own SVG or generated ones.
+2. Give `source` as a URL or a note (`eigene Zeichnung`, `KI-generiert`; a language map with several languages), `licence`
+   as an SPDX id or `gemeinfrei`.
 
 ## Videos
 
-- YouTube only, explainer only (not in a quiz question's `material`). No thumbnail, no video files in the bundle.
-- `title`, `channel`: as YouTube names them, in the video's language; the page's language does not change them.
-- What the learner should notice in the video: a `text` block before it; the block has no note field.
-- An app with a video loads from another server after a click: its catalog entry says `fitness.thirdParty: on-click`,
-  and with the choice "Videos immer direkt laden" also `fitness.storage: device`.
-
-```yaml
-- type: video
-  youtube: rkLmLaFHodo
-  title: einstufiger Zufallsversuch | Wahrscheinlichkeitsrechnung - einfach erklärt
-  channel: Lehrerschmidt
-```
+1. Use YouTube only, never in `material`. Copy `title` and `channel` exactly, untranslated.
+2. Say in a `text` before it what to watch for.
+3. Write `fitness.thirdParty: on-click` and `fitness.storage: device` into the catalog entry.
 
 ## Formulas
 
-- LaTeX subset → MathML; `formula` block or inline `$…$`.
-- Commands: `\frac`, `\cdot`, `\times`, `\div`, `\%`, `\text`, `^`, `_`, `\sqrt`, `\approx`, `\pm`, `\le`, `\ge`,
-  `\neq`, `\,`, parentheses, braces (`\{`, `\}`).
-- Trigonometry and more: `\sin`, `\cos`, `\tan`, `\arcsin` (or `\sin^{-1}`), `\arccos`, `\arctan`, Greek letters
-  (`\alpha`, `\varphi`, `\pi`, `\Delta`, …), degrees (`30^\circ`), spaces (`\ `, `\quad`, `\qquad`), `\Rightarrow`,
-  `\Leftrightarrow`, `\left(` … `\right)`:
-  `'\sin \alpha = \frac{a}{c} \quad \Rightarrow \quad a = c \cdot \sin \alpha'`.
-- Chemistry (mhchem): `\ce{2H2 + O2 -> 2H2O}`, `\ce{CO2 + H2O <=> H2CO3}`, units `\pu{123 kJ/mol}`.
-- Other command or parse error → build fails with the place.
-- YAML formulas in single quotes. Same in every language unless `\text{…}` differs (then a map).
+- LaTeX commands: `\frac`, `\cdot`, `\times`, `\div`, `\%`, `\text`, `^`, `_`, `\sqrt`, `\approx`, `\pm`, `\le`, `\ge`,
+  `\neq`, `\,`, `\{`, `\}`, `\sin`, `\cos`, `\tan`, `\arcsin`, `\arccos`, `\arctan`, Greek (`\alpha`, `\varphi`, `\Delta`,
+  …), degrees (`30^\circ`), spaces (`\ `, `\quad`, `\qquad`), `\Rightarrow`, `\Leftrightarrow`, `\left(` … `\right)`,
+  mhchem (`\ce{…}`, `\pu{…}`).
+- One string for all languages; a map only where `\text{…}` differs.
 
 ## Languages
 
-- `languages` in `src/app.yaml`, German first: `[de]` or `[de, en]` (runtime texts: de, en).
-- Never English only: with `[de]` the pages and the runtime's texts are German, so English strings mix both.
-  English wanted → `[de, en]`.
-- A string = German, enough only while German is the only language. Else every text a map:
-  `title: { de: Die drei Stände, en: The three estates }`.
-- Build fails on a missing translation (`the translation is missing; write the text as a map: { de: …, en: … }`)
-  and an undeclared language.
-- Same in every language: ids, addresses, numbers, formulas, drawn figures.
-- Trees: German at root, others under `/<language>/`; `lang`, `hreflang`, plain-link switch.
+1. Declare `languages: [de]` or `[de, en]` in `src/app.yaml` (`learner-text-german`).
+2. With more than one, write every learner text as a map (`{ de: …, en: … }`). Ids, numbers, formulas and drawn figures stay
+   shared. A missing translation fails the build.
 
-## Data files
+## Rules
 
-- `src/data/<name>.yaml`: list of records, same fields; a field name starts with a lower-case letter, then letters
-  and digits (`masse`, `hoeheM`; not `Masse`, `h_m`); values number, boolean, text (map if several languages).
-- Used by `timeline` (`data: ereignisse`) and `generated` (`from: { data: elemente }`). Each fact once, there.
+### Formulas as formulas
+
+```rule
+id: explainer-formulas-static
+scope: archetype:explainer
+severity: error
+```
+
+1. Write every formula as a `formula` block or inline `$…$`, never as plain text (`W = G * p / 100`) or a picture.
+
+### Every page readable without JavaScript
+
+```rule
+id: explainer-readable-without-js
+scope: archetype:explainer
+severity: error
+```
+
+1. State every fact in a block that shows without JavaScript, never only inside an exercise or a component.
+2. Write solutions, `steps` and `nojs` as part of the page: without JavaScript they are what learners read.
+
+### Quotes exact, with their origin
+
+```rule
+id: explainer-quote-sourced
+scope: archetype:explainer
+severity: warning
+```
+
+1. Quote word for word, and name author, work, year, source and licence.

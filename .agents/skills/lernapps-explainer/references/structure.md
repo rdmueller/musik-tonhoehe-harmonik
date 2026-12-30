@@ -2,87 +2,115 @@
 
 ## Files
 
-| Level | File | Holds |
-|---|---|---|
-| App | `src/app.yaml` | `format: 2`, `strand` or `subject`, `title`, `intro`, `languages`, the order of `chapters`, `sources` |
-| Chapter | `src/<chapter>/chapter.yaml` | `title`, `summary`, the order of its `pages` |
-| Page | `src/<chapter>/<page>.yaml` | `title`, `description`, `competencies` or `recap`, `blocks` |
-| Section | a `section` block in a page | `id`, `title`, `blocks`; one more level of sections inside |
+1. Write `src/app.yaml`, `src/<chapter>/chapter.yaml`, `src/<chapter>/<page>.yaml` and `src/data/<name>.yaml`.
+2. Write a data file as a list of records with camelCase field names.
+3. Do not use as a chapter id: `data`, `texts`, `images`, `models`, `audio`, `medien`, `glossar`, `components`,
+   `datasets`, `assets`, `scope`, `einschaetzung`, or two letters (a language).
 
-- `chapters` and `pages` list every folder and file exactly once, in reading order. Nothing is sorted by name.
-- An app with one chapter hides it in the navigation; the addresses keep it (`/<chapter>/<page>/`).
-- Ids: lower-case letters, digits and hyphens, unique per level, kept once published. Not allowed as a chapter id:
-  `data`, `images`, `glossar`, `components`, `assets`, `scope`, `einschaetzung`.
-- Depth: page, section, subsection. Headings follow from the nesting. A box (`example`, `note`) holds no sections.
-- The runtime generates the navigation: contents on the start page and the chapter pages, breadcrumbs, previous and
-  next across chapters, the contents of a page from three sections on, the glossary from `definition` blocks.
+<!-- schema: structure-v1 (written by scripts/schema-refs.ts) -->
 
-## The place on the learning map
-
-Which strand, which competency on which page and which order: skill `lernapps-explainer-design` ("Map the content").
-Here is how to write the result.
-
-```yaml
-# src/app.yaml
-# yaml-language-server: $schema=../node_modules/@lernapps/app-templates/runtime/explainer/explainer.v2.schema.json
-format: 2
-strand: mathematik/stochastik   # "<subject>/<strand>" of the map, or none
-title: Stochastik
+```ts
+type Source = { title: Text; url?: string /* https://... */ }
+type App = {
+  title: Text
+  intro: Markdown
+  languages: (string /* 2-letter code */)[] /* 1+ */
+  chapters: Id[] /* 1+ */
+  sources?: Source[] /* 1+ */
+  tutor?: { rules?: Markdown }
+  tasks?: { start?: "random" | "first" }
+  engines?: "sql"[] /* unique */
+  scope?: { text?: Markdown; out: Text[] /* 1+ */ }
+}
+type Chapter = { title: Text; summary?: Markdown; pages: Id[] /* 1+ */; selfAssessment?: SelfAssessment; scope?: Markdown }
+type Page = { title: Text; description?: Text; blocks: Block[]; scope?: Markdown }
+type DataValue = number | boolean | Text | DataValue[] | Record<string, DataValue>
+type DataFile = Record<string, DataValue>[] /* 1+ */
 ```
 
-```yaml
-# src/zufall/laplace.yaml
-title: Laplace-Wahrscheinlichkeit
-competencies: [laplace]         # the id of the map
-blocks: [...]
+<!-- end of schema: structure-v1 -->
+
+### Every chapter and page listed once, two section levels
+
+```rule
+id: explainer-structure-complete
+scope: archetype:explainer
+severity: error
 ```
 
-| Field | Where | Value |
-|---|---|---|
-| `strand` | `src/app.yaml` | a strand app: `<subject>/<strand>`, or `none` for an app that is not on the map |
-| `subject` | `src/app.yaml` | a unit app across strands: `<subject>`, instead of `strand`; only where the subject's map says `explainerFocus: competency` |
-| `competencies` | every page | the ids of the map the page practises, as a rule one; with `strand: none` the page has none |
-| `recap` | a recap page | `<subject>/<competency>`, or a list of them, instead of `competencies` |
-| `ahead` | a page with `competencies` | the ids of prerequisites that come on a later page on purpose |
+1. List every chapter folder in `chapters` and every page file in `pages`, exactly once, in reading order: this is the
+   navigation.
+2. Write every heading as a `section` with `id` and `title`. A Markdown heading in a text fails the build.
+3. Nest sections at most two deep. A box (`example`, `note`) holds none.
 
-The build cannot know the ids of the map: `lernapps check` compares them with the map before the push.
+### Keep the ids
+
+```rule
+id: explainer-stable-ids
+scope: archetype:explainer
+severity: warning
+```
+
+1. Use short ids of lower-case letters, digits and hyphens, unique per level.
+2. Keep a published id and never reuse a removed one: teachers and the catalog link to it.
+
+## The place on the learning map (format 2)
+
+<!-- schema: structure-v2 (written by scripts/schema-refs.ts) -->
+
+```ts
+type Strand = string /* "<subject>/<strand>" | "none" */
+type Subject = string /* id */
+type Competency = string /* "<subject>/<competency>" */
+type AppV2 = App & { format: 2; strand?: Strand; subject?: Subject } // strand OR subject (not both)
+type PageV2 = Page & {
+  competencies?: Id[] /* 1+, unique */
+  ahead?: Id[] /* 1+, unique */
+  recap?: Competency | Competency[] /* 1+, unique */
+  recapTitles?: Record<string, Text>
+} // competencies OR recap (not both)
+```
+
+<!-- end of schema: structure-v2 -->
+
+1. Write `format: 2`, and `strand: <subject>/<strand>` or, for a unit app, `subject: <subject>`.
+2. Off the map: write `strand: none`, and leave out `subject`, `competencies`, `ahead` and `recap`.
 
 ### A recap page
 
-A recap page repeats what the app needs but does not practise. It stands before the first page that needs it; a
-chapter that needs several such competencies gets one recap page at its start, not one each.
+1. Write `recap: [physik/kraft, physik/masse]` instead of `competencies`.
+2. Keep it short, without new content. Let learners check themselves with plain text or a `self-test` block; a third
+   exercise fails the build.
+3. Follow `recap-names-competencies` and `recap-no-setting` (skill `lernapps-explainer-design`).
 
-```yaml
-title: Das brauchst du hier
-recap: [physik/kraft, physik/masse]   # one competency: recap: physik/kraft
-blocks:
-  - type: text
-    text: |
-      Kannst du das schon? Ich kann eine Kraft mit ihrem Betrag und ihrer Richtung angeben. Ich kann die Masse
-      eines Körpers in Kilogramm angeben.
+## The tutor
+
+The build makes a page for the learner's own AI tutor from each page.
+
+1. Make `alt`, solutions, hints, messages and `steps` complete and right: the tutor knows nothing else.
+2. Write the app's own rules for the tutor, if any, into `tutor.rules` in `src/app.yaml`.
+
+### `scope`
+
+What the pages teach, in words. The tutor stays within it and judges open answers by it.
+
+1. Write it when the app has an `open-task` or follows the creator's material. Else it is optional.
+2. Write it for the app and for every page, or not at all; in a `chapter.yaml` it is optional.
+
+### The scope says what the pages teach
+
+```rule
+id: explainer-scope-matches
+scope: archetype:explainer
+severity: warning
 ```
 
-- It is short and has no new content. It needs no exercise: a self-check is plain text the learner answers in their
-  head. One or two exercises to check what it repeats are allowed, a third is a build problem; they are not part of a
-  self-assessment. Do not build a normal page with exercises that says it repeats something: use a recap page.
-- Its text names each competency of `recap`, with its name or its "Ich kann …" sentence from
-  `https://lernapps.net/apps/map/<subject>.json` (`recap-names-competencies`). The runtime adds the link to each
-  competency on the map by itself.
-- A competency the app practises on a page of its own gets no recap page.
-- "Loslegen" skips the start page and the recap pages at the start: the app's setting, characters and material go in
-  `intro` in `src/app.yaml` (shown above the first learning page), not on a recap page (`recap-no-setting`).
+1. On a page, say in your own words what it teaches, with its facts, terms, reasons and examples: no more, no less.
+2. In `src/app.yaml`, say in `text` what the app is about, in `out` what a learner might expect but does not find.
 
-## `scope`
+## Addresses
 
-- All or nothing: `scope` in `src/app.yaml` makes the build require a `scope` on every page; without it no page has
-  one.
-- The app needs it when it has an `open-task` (the tutor judges open answers by the scope, never from general
-  knowledge) or when it follows the creator's material (the scope keeps the tutor to it). Else it is optional.
-- How to write it: [runtime.md](runtime.md) ("Tutor") and rule `explainer-scope-matches`.
-
-## What the build writes for the catalog
-
-- `lernapps-pages.json`, beside `index.html`: the strand or subject and, per page in the app's order, its path, title
-  and `competencies`, `ahead` or `recap`. The catalog lists the pages from it; you write no list of topics.
-- An app made before the learning map has no `format` in `src/app.yaml`. `lernapps update` moves it to `format: 2`
-  with `strand: none`.
+- Page `/<chapter>/<page>/`, section `#<section>`, subsection `#<section>/<sub>`, exercise `#<exercise>`.
+- Task `<n>` of a generated exercise: `/<chapter>/<page>/?<exercise>=<n>#<exercise>`.
+- Glossary `/glossar/`. Another language: the same tree under `/<language>/`.
+- Not an exercise id: `seed`, `via`, `uebung`, `abschnitt`. Not a page id: `einschaetzung`, `scope`.
